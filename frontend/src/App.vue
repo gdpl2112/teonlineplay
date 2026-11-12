@@ -18,7 +18,7 @@ const playerError = ref('')
 const videoEl = ref(null)
 const hls = shallowRef(null)
 
-const suggestions = ['测试', '科幻', '动作', '喜剧']
+const suggestions = ['斗罗大陆', '仙逆', '谷雨', '科幻']
 
 async function getJson(url) {
   const response = await fetch(url)
@@ -140,7 +140,7 @@ onBeforeUnmount(stopPlayer)
       <button class="brand" type="button" @click="backToSearch">
         <span class="brand-mark" aria-hidden="true"></span>
         <span>
-          <strong>天鹅放映室</strong>
+          <strong>楉禹放映室</strong>
           <em>TIANE PICTURE HOUSE</em>
         </span>
       </button>
@@ -284,7 +284,7 @@ onBeforeUnmount(stopPlayer)
     </main>
 
     <footer class="foot">
-      <span>天鹅放映室</span>
+      <span>楉禹放映室</span>
       <span>数据来自公开接口，仅供学习研究</span>
     </footer>
   </div>
