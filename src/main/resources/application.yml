@@ -1,0 +1,16 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: teonlineplay
+
+tiane:
+  # 上游接口地址，可换成 sys_conf.api_url2 中的备用域名
+  base-url: https://u.gslock.com/
+  # 留空则每次启动生成随机设备 ID；固定值可复用同一访客会话
+  device-id: ""
+
+logging:
+  level:
+    top.kloping.code: info
