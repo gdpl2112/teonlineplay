@@ -446,37 +446,94 @@ input:focus-visible {
   padding-top: 30px;
 }
 
-.episodes h2 {
-  margin: 0 0 16px;
+.episode-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.episode-head h2 {
+  margin: 0;
   font-family: var(--display);
   font-size: 20px;
   font-weight: 600;
 }
 
+.episode-sort {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.episode-sort button {
+  background: none;
+  border: 0;
+  color: var(--muted);
+  padding: 4px 12px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  transition: color 0.2s ease, background 0.2s ease;
+}
+
+.episode-sort button + button {
+  border-left: 1px solid var(--line);
+}
+
+.episode-sort button:hover {
+  color: var(--paper);
+}
+
+.episode-sort button.active {
+  color: var(--amber);
+  background: rgba(224, 164, 94, 0.12);
+}
+
 .episode-list {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
   gap: 10px;
 }
 
 .episode-list button {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   background: none;
   border: 1px solid var(--line);
   color: var(--paper);
-  padding: 10px 20px;
+  padding: 10px 14px;
   border-radius: 2px;
   text-align: left;
+  transition: border-color 0.2s ease, color 0.2s ease;
+}
+
+.episode-list button:hover {
+  border-color: rgba(242, 236, 224, 0.34);
+}
+
+.episode-name {
+  font-family: var(--display);
+  font-size: 16px;
+  letter-spacing: 0.02em;
+  line-height: 1.4;
 }
 
 .episode-list button small {
-  display: block;
   font-size: 11px;
   color: var(--muted);
+  letter-spacing: 0.02em;
 }
 
 .episode-list button.active {
   border-color: var(--amber);
   color: var(--amber);
+}
+
+.episode-list button.active small {
+  color: rgba(224, 164, 94, 0.68);
 }
 
 .foot {
@@ -525,6 +582,15 @@ input:focus-visible {
 
   .detail-poster {
     width: 132px;
+  }
+
+  .episode-list {
+    grid-template-columns: repeat(auto-fill, minmax(82px, 1fr));
+    gap: 8px;
+  }
+
+  .episode-list button {
+    padding: 8px 10px;
   }
 
   .foot {

@@ -1,5 +1,5 @@
 <script setup>
-import { nextTick, onBeforeUnmount, ref, shallowRef } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef } from 'vue'
 import Hls from 'hls.js'
 
 const keyword = ref('')
@@ -17,8 +17,35 @@ const activeSource = ref('')
 const playerError = ref('')
 const videoEl = ref(null)
 const hls = shallowRef(null)
+/** 选集排序方向：false 正序（第 1 集在前），true 倒序 */
+const episodeDesc = ref(false)
+
+/** 按当前排序方向输出的分集列表，同时预计算只到分钟的时长文案 */
+const sortedEpisodes = computed(() => {
+  const list = (detail.value?.episodes || []).map((item) => ({
+    ...item,
+    minutes: formatMinutes(item.duration)
+  }))
+  return episodeDesc.value ? list.reverse() : list
+})
 
 const suggestions = ['斗罗大陆', '仙逆', '谷雨', '科幻']
+
+/**
+ * 把上游时长裁剪到分钟：0:19:59.120000 → 19 分，1:05:30 → 1 小时 5 分。
+ * 兼容 H:MM:SS(.微秒)、MM:SS 与纯秒数三种写法，无法解析时返回空串。
+ */
+function formatMinutes(raw) {
+  if (raw === null || raw === undefined || raw === '') return ''
+  const parts = String(raw).trim().split(':').map((part) => Number.parseFloat(part))
+  if (!parts.length || parts.some((n) => Number.isNaN(n))) return ''
+  const [h = 0, m = 0, s = 0] = parts.length === 3 ? parts : [0, ...parts]
+  const totalMinutes = Math.max(1, Math.round(h * 60 + m + s / 60))
+  const hours = Math.floor(totalMinutes / 60)
+  const minutes = totalMinutes % 60
+  if (!hours) return `${minutes} 分`
+  return minutes ? `${hours} 小时 ${minutes} 分` : `${hours} 小时`
+}
 
 async function getJson(url) {
   const response = await fetch(url)
@@ -267,17 +294,33 @@ onBeforeUnmount(stopPlayer)
       </section>
 
       <section v-if="detail.episodes?.length" class="episodes">
-        <h2>选集</h2>
+        <div class="episode-head">
+          <h2>选集</h2>
+          <div class="episode-sort" role="group" aria-label="选集排序">
+            <button
+              type="button"
+              :class="{ active: !episodeDesc }"
+              :aria-pressed="!episodeDesc"
+              @click="episodeDesc = false"
+            >正序 ↑</button>
+            <button
+              type="button"
+              :class="{ active: episodeDesc }"
+              :aria-pressed="episodeDesc"
+              @click="episodeDesc = true"
+            >倒序 ↓</button>
+          </div>
+        </div>
         <div class="episode-list">
           <button
-            v-for="item in detail.episodes"
+            v-for="item in sortedEpisodes"
             :key="item.id"
             type="button"
             :class="{ active: item.index === episode }"
             @click="loadPlay(item.index)"
           >
-            {{ item.name || `第 ${item.index} 集` }}
-            <small v-if="item.duration">{{ item.duration }}</small>
+            <span class="episode-name">{{ item.name || `第 ${item.index} 集` }}</span>
+            <small v-if="item.minutes">{{ item.minutes }}</small>
           </button>
         </div>
       </section>
