@@ -10,14 +10,12 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.net.InetAddress;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.util.Base64;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * 播放代理：视频 CDN 不返回 CORS 头，浏览器无法直接播放，因此由后端转发。
@@ -28,11 +26,6 @@ import java.util.Base64;
 public class HlsProxyController {
 
     private static final long MAX_PLAYLIST_BYTES = 4 * 1024 * 1024;
-    private static final int MAX_REDIRECTS = 5;
-    private final HttpClient http = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(10))
-            .followRedirects(HttpClient.Redirect.NEVER)
-            .build();
 
     /**
      * @param u   Base64URL 编码的目标地址
@@ -43,8 +36,13 @@ public class HlsProxyController {
                       @RequestParam(defaultValue = "false") boolean raw,
                       HttpServletRequest request,
                       HttpServletResponse response) throws Exception {
-        URI target = decodeTarget(u);
-        HttpResponse<InputStream> upstream = fetch(target, request.getHeader("Range"));
+        URI target = ProxyTargets.decode(u);
+        Map<String, String> headers = new LinkedHashMap<>();
+        String range = request.getHeader("Range");
+        if (range != null) {
+            headers.put("Range", range);
+        }
+        HttpResponse<InputStream> upstream = ProxyTargets.fetch(target, headers);
         try (InputStream body = upstream.body()) {
             response.setStatus(upstream.statusCode());
             String type = upstream.headers().firstValue("Content-Type").orElse("");
@@ -68,7 +66,6 @@ public class HlsProxyController {
             } else {
                 response.setContentType(type.isEmpty() ? "application/octet-stream" : type);
                 String length = upstream.headers().firstValue("Content-Length").orElse(null);
-                String range = request.getHeader("Range");
                 if (length != null && range == null) {
                     response.setContentLengthLong(Long.parseLong(length));
                 }
@@ -76,33 +73,6 @@ public class HlsProxyController {
                 body.transferTo(out);
                 out.flush();
             }
-        }
-    }
-
-    /**
-     * 手动跟随重定向，并对每一跳重新校验目标。
-     * HttpClient.Redirect.NORMAL 不会校验跳转地址，可能被用来绕过内网限制。
-     */
-    private HttpResponse<InputStream> fetch(URI target, String range) throws Exception {
-        URI current = target;
-        for (int hop = 0; ; hop++) {
-            HttpRequest.Builder builder = HttpRequest.newBuilder(current)
-                    .timeout(Duration.ofSeconds(30))
-                    .header("User-Agent", "Mozilla/5.0");
-            if (range != null) {
-                builder.header("Range", range);
-            }
-            HttpResponse<InputStream> response =
-                    http.send(builder.GET().build(), HttpResponse.BodyHandlers.ofInputStream());
-            String location = response.headers().firstValue("Location").orElse(null);
-            if (response.statusCode() < 300 || response.statusCode() >= 400 || location == null) {
-                return response;
-            }
-            response.body().close();
-            if (hop >= MAX_REDIRECTS) {
-                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "重定向次数过多");
-            }
-            current = validateTarget(current.resolve(location));
         }
     }
 
@@ -162,40 +132,5 @@ public class HlsProxyController {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "清单超过大小上限");
         }
         return data;
-    }
-
-    /** 只允许 http/https，并拒绝内网与回环地址，避免被当作内网探测代理。 */
-    private static URI decodeTarget(String encoded) {
-        String plain;
-        try {
-            plain = new String(Base64.getUrlDecoder().decode(encoded), StandardCharsets.UTF_8);
-            return validateTarget(URI.create(plain));
-        } catch (IllegalArgumentException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "目标地址无效");
-        }
-    }
-
-    /** 校验协议与主机；解析结果只用于拦截，实际连接仍由 HttpClient 完成。 */
-    private static URI validateTarget(URI uri) {
-        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase();
-        if (!scheme.equals("http") && !scheme.equals("https")) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "仅支持 http/https 地址");
-        }
-        String host = uri.getHost();
-        if (host == null || host.isBlank()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "目标地址缺少主机名");
-        }
-        try {
-            InetAddress address = InetAddress.getByName(host);
-            if (address.isLoopbackAddress() || address.isSiteLocalAddress()
-                    || address.isLinkLocalAddress() || address.isAnyLocalAddress()) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "不允许访问内网地址");
-            }
-        } catch (ResponseStatusException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "目标域名无法解析");
-        }
-        return uri;
     }
 }

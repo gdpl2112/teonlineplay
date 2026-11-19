@@ -50,10 +50,13 @@ Vite 直接输出到 `src/main/resources/static`，随后重启或刷新后端�
 | GET | `/api/video/{vodId}` | 详情与分集列表 |
 | GET | `/api/video/{vodId}/play?episode=1` | 该集的候选播放源 |
 | GET | `/api/hls?u={base64url}` | HLS 代理，重写清单并转发分片 |
+| GET | `/api/img?u={base64url}` | 封面图同源代理，避免 HTTPS 页面加载 http 图片被拦截 |
 
 `/api/hls` 的 `u` 是目标地址的 Base64URL（无填充）。分片和密钥需加
 `raw=true` 原样转发，m3u8 清单不加。代理仅允许 http/https，拒绝内网地址，
 重定向最多 5 跳且逐跳校验。
+
+`/api/search` 的响应头 `X-Search-Cache` 为 `HIT` 表示命中内存缓存，`MISS` 表示本次回源。
 
 ## 配置
 
@@ -67,6 +70,16 @@ tiane:
 
 `device-id` 固定后可以复用同一访客会话；token 只保存在内存中，
 重启后自动重新初始化。
+
+搜索结果在内存中缓存 12 小时（键为「关键词 + 页码」，忽略关键词大小写），
+期间重复搜索同一条件不再请求上游：
+
+```yaml
+cache:
+  search:
+    ttl: 12h          # 支持 12h / 30m / 3600s 写法
+    max-entries: 256  # 超出后按 LRU 淘汰
+```
 
 ## 说明
 

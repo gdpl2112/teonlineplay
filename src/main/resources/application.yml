@@ -11,6 +11,13 @@ tiane:
   # 留空则每次启动生成随机设备 ID；固定值可复用同一访客会话
   device-id: ""
 
+cache:
+  search:
+    # 搜索结果内存缓存有效期：同一关键词 + 页码在此时间内不再回源
+    ttl: 12h
+    # 最多保留的搜索条件数量，超出后按 LRU 淘汰
+    max-entries: 256
+
 logging:
   level:
     top.kloping.code: info

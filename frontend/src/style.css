@@ -540,10 +540,24 @@ input:focus-visible {
   margin-top: auto;
   padding-top: 60px;
   display: flex;
+  align-items: baseline;
   justify-content: space-between;
   gap: 16px;
   font-size: 12px;
   color: rgba(147, 167, 161, 0.7);
+}
+
+.foot-author {
+  color: var(--muted);
+  text-decoration: none;
+  letter-spacing: 0.04em;
+  border-bottom: 1px solid transparent;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+
+.foot-author:hover {
+  color: var(--amber);
+  border-bottom-color: rgba(224, 164, 94, 0.6);
 }
 
 @media (max-width: 760px) {

@@ -120,6 +120,17 @@ function base64Url(text) {
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }
 
+/**
+ * 封面图统一走后端代理：上游图片只有 http，HTTPS 页面会把它升级成 https 而图床没有证书，
+ * 结果整页海报加载失败。换成同源地址后只由服务端回源，顺带绕过图床 Referer 防盗链。
+ */
+function imageUrl(raw) {
+  if (!raw) return ''
+  const url = raw.startsWith('//') ? `http:${raw}` : raw
+  if (!/^https?:\/\//i.test(url)) return url
+  return `/api/img?u=${base64Url(url)}`
+}
+
 async function chooseSource(url) {
   activeSource.value = url
   playerError.value = ''
@@ -223,7 +234,7 @@ onBeforeUnmount(stopPlayer)
             <img
               v-if="item.vod_pic"
               class="poster"
-              :src="item.vod_pic"
+              :src="imageUrl(item.vod_pic)"
               :alt="item.vod_name"
               loading="lazy"
             />
@@ -278,7 +289,7 @@ onBeforeUnmount(stopPlayer)
       </div>
 
       <section class="detail-info">
-        <img v-if="detail.vod_pic" class="detail-poster" :src="detail.vod_pic" :alt="detail.vod_name" />
+        <img v-if="detail.vod_pic" class="detail-poster" :src="imageUrl(detail.vod_pic)" :alt="detail.vod_name" />
         <div>
           <h1>{{ detail.vod_name }}</h1>
           <p class="meta">
@@ -329,6 +340,12 @@ onBeforeUnmount(stopPlayer)
     <footer class="foot">
       <span>楉禹放映室</span>
       <span>数据来自公开接口，仅供学习研究</span>
+      <a
+        class="foot-author"
+        href="https://github.com/kloping"
+        target="_blank"
+        rel="noopener noreferrer"
+      >github@kloping</a>
     </footer>
   </div>
 </template>
