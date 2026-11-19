@@ -2,6 +2,8 @@ package top.kloping.code.teonlineplay.tiane;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -27,9 +29,13 @@ import java.util.StringJoiner;
  * 天鹅视频接口客户端，复刻自 tiane_repro/tiane_client.py。
  * <p>负责公共请求头、MD5 签名、响应 AES 解密，以及访客 token 的按需初始化。
  * 所有业务接口均为 application/x-www-form-urlencoded 的 POST 请求。
+ * <p>每次上游调用打印一行日志（路径、HTTP 状态、业务 code、耗时、响应体积），
+ * 失败时降级为 warn 并带上上游 message，便于区分是本服务问题还是上游风控/限流。
  */
 @Component
 public class TianeClient {
+
+    private static final Logger log = LoggerFactory.getLogger(TianeClient.class);
 
     /** 签名种子。样本中它是非法 Base64，3DES 解码分支必然失败并回退为原文。 */
     private static final String SEED = "zD9[bM4~sF4~uY2)";
@@ -149,11 +155,18 @@ public class TianeClient {
                     .header("sign", sign(millis))
                     .POST(HttpRequest.BodyPublishers.ofString(form.toString()))
                     .build();
+            long start = System.nanoTime();
             HttpResponse<byte[]> response = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
+            long costMs = (System.nanoTime() - start) / 1_000_000L;
             JsonNode body = decode(response.body());
-            if (body.path("code").asInt() != 10000) {
+            int code = body.path("code").asInt();
+            if (code != 10000) {
+                log.warn("[tiane] POST {} -> HTTP {} code={} {}ms {}", path, response.statusCode(), code, costMs,
+                        body.path("message").asText());
                 throw new TianeException("接口返回 " + body.path("code").asText() + "：" + body.path("message").asText());
             }
+            log.info("[tiane] POST {} -> HTTP {} code={} {}ms {}B", path, response.statusCode(), code, costMs,
+                    response.body().length);
             return body;
         } catch (TianeException e) {
             throw e;

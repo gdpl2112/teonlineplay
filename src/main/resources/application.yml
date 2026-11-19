@@ -18,6 +18,28 @@ cache:
     # 最多保留的搜索条件数量，超出后按 LRU 淘汰
     max-entries: 256
 
+app:
+  # 接口访问日志：每个 /api 请求一行，含客户端 IP、方法、URL、状态码、耗时与体积。
+  # 代理接口（/api/hls、/api/img）另外打印目标地址与转发结果。
+  access-log:
+    enabled: true
+
 logging:
+  pattern:
+    console: "%clr([%.15thread]){blue} %clr(%-32.32logger{48}){magenta} %clr(%d{yyyy-MM-dd HH:mm:ss}){red} %clr(%-5p): %clr(%msg){light_green}%n"
+    file: "[%thread] %-32.32logger{32} %d{yyyy-MM-dd HH:mm:ss} %-5p: %msg%n"
+  file:
+    # 输出的log文件名
+    name: ./logs/slf4j.log
+    # 输出的文件的路径
+    path: logs
+    # 限制日志文件的大小
+    # 日志的保存天数
   level:
     top.kloping.code: info
+    # 静态资源（页面/JS/CSS/图标）的访问日志默认不打印，需要时把下面这行改成 debug
+    # top.kloping.code.teonlineplay.web.AccessLogFilter: debug
+  logback:
+    rollingpolicy:
+      max-file-size: 10MB
+      max-history: 7

@@ -81,6 +81,41 @@ cache:
     max-entries: 256  # 超出后按 LRU 淘汰
 ```
 
+## 日志
+
+### 接口访问日志
+
+`AccessLogFilter` 为每个请求打印一行，包含客户端 IP、方法、完整 URL、状态码、耗时、体积与 UA：
+
+```
+[access] 127.0.0.1 GET http://localhost:13080/api/search?kw=测试&page=1 -> 200 18ms 1.2KB ua="Mozilla/5.0 ..."
+```
+
+代理接口的 `u` 是 Base64URL，日志里会解码后放进 `target=`，否则只有一串不可读的编码：
+
+```
+[access] 127.0.0.1 GET /api/hls [target=https://cdn.example.com/index.m3u8] -> 200 35ms 4.1KB
+```
+
+- 静态资源（页面、JS、CSS、图标）记为 DEBUG，默认 `info` 级别下不输出；需要时把
+  `logging.level.top.kloping.code.teonlineplay.web.AccessLogFilter` 调成 `debug`。
+- `app.access-log.enabled: false` 可整体关闭访问日志。
+- 客户端 IP 依次取 `X-Forwarded-For`（第一段）→ `X-Real-IP` → `CF-Connecting-IP` → `X-Client-IP`，
+  都没有时用 TCP 连接地址；本机 IPv6 回环统一显示为 `127.0.0.1`。
+
+### 代理与上游日志
+
+```
+[proxy-hls] 127.0.0.1 playlist https://cdn.example.com/index.m3u8 -> 200 35ms 4.1KB
+[proxy-hls] 127.0.0.1 segment https://cdn.example.com/seg-1.ts -> 206 88ms 512.0KB range=bytes=0-
+[proxy-img] 127.0.0.1 http://img.example.com/1.jpg -> 200 12ms 45.3KB
+[tiane] POST /api/search/result -> HTTP 200 code=10000 128ms 10240B
+```
+
+- `playlist` 是会被重写的 m3u8 清单，`segment` 是分片与密钥的原样转发，`range=` 表示播放器的拖动请求。
+- 上游返回 4xx/5xx、连接超时、重定向次数超限时额外打印 warn；`TianeException` 统一在
+  `ApiExceptionHandler` 里记一条 warn 后再返回 502。
+
 ## 说明
 
 - 播放地址与 token 由上游实时下发，可能有时效性；失败时重新选集或重启服务。

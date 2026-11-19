@@ -2,6 +2,8 @@ package top.kloping.code.teonlineplay.web;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -21,9 +23,13 @@ import java.util.Map;
  * 播放代理：视频 CDN 不返回 CORS 头，浏览器无法直接播放，因此由后端转发。
  * <p>m3u8 中的相对地址会被重写为指向本代理的地址，保证分片与加密密钥同样走代理。
  * 目标地址使用 Base64URL 编码放在 query 中，避免二次编码问题。
+ * <p>每个代理请求打印一行日志（客户端 IP、类型、上游地址、状态、耗时、体积），
+ * 分片请求同样输出，便于确认播放卡顿发生在拉流还是上游。
  */
 @RestController
 public class HlsProxyController {
+
+    private static final Logger log = LoggerFactory.getLogger(HlsProxyController.class);
 
     private static final long MAX_PLAYLIST_BYTES = 4 * 1024 * 1024;
 
@@ -36,6 +42,7 @@ public class HlsProxyController {
                       @RequestParam(defaultValue = "false") boolean raw,
                       HttpServletRequest request,
                       HttpServletResponse response) throws Exception {
+        long start = System.nanoTime();
         URI target = ProxyTargets.decode(u);
         Map<String, String> headers = new LinkedHashMap<>();
         String range = request.getHeader("Range");
@@ -43,26 +50,30 @@ public class HlsProxyController {
             headers.put("Range", range);
         }
         HttpResponse<InputStream> upstream = ProxyTargets.fetch(target, headers);
+        int status = upstream.statusCode();
+        String type = upstream.headers().firstValue("Content-Type").orElse("");
+        boolean playlist = !raw && (type.contains("mpegurl") || looksLikePlaylist(target));
+        long sent = -1;
         try (InputStream body = upstream.body()) {
-            response.setStatus(upstream.statusCode());
-            String type = upstream.headers().firstValue("Content-Type").orElse("");
+            response.setStatus(status);
             upstream.headers().firstValue("Accept-Ranges")
                     .ifPresent(value -> response.setHeader("Accept-Ranges", value));
             upstream.headers().firstValue("Content-Range")
                     .ifPresent(value -> response.setHeader("Content-Range", value));
             response.setHeader("Access-Control-Allow-Origin", "*");
-            if (upstream.statusCode() >= 400) {
+            if (status >= 400) {
+                log.warn("[proxy-hls] {} 上游 {} 返回 {}", RequestLogs.ip(request), target, status);
                 return;
             }
-            boolean playlist = !raw && (type.contains("mpegurl") || looksLikePlaylist(target));
             if (playlist) {
                 response.setContentType("application/vnd.apple.mpegurl;charset=UTF-8");
                 response.setCharacterEncoding("UTF-8");
                 byte[] source = readLimited(body);
                 String text = new String(source, StandardCharsets.UTF_8);
-                String rewritten = rewrite(text, upstream.uri());
-                response.setContentLength(rewritten.getBytes(StandardCharsets.UTF_8).length);
-                response.getOutputStream().write(rewritten.getBytes(StandardCharsets.UTF_8));
+                byte[] rewritten = rewrite(text, upstream.uri()).getBytes(StandardCharsets.UTF_8);
+                response.setContentLength(rewritten.length);
+                response.getOutputStream().write(rewritten);
+                sent = rewritten.length;
             } else {
                 response.setContentType(type.isEmpty() ? "application/octet-stream" : type);
                 String length = upstream.headers().firstValue("Content-Length").orElse(null);
@@ -70,9 +81,14 @@ public class HlsProxyController {
                     response.setContentLengthLong(Long.parseLong(length));
                 }
                 OutputStream out = response.getOutputStream();
-                body.transferTo(out);
+                sent = body.transferTo(out);
                 out.flush();
             }
+        } finally {
+            long costMs = (System.nanoTime() - start) / 1_000_000L;
+            log.info("[proxy-hls] {} {} {} -> {} {}ms {}{}", RequestLogs.ip(request),
+                    playlist ? "playlist" : "segment", target, status, costMs, RequestLogs.size(sent),
+                    range == null ? "" : " range=" + range);
         }
     }
 

@@ -1,5 +1,7 @@
 package top.kloping.code.teonlineplay.web;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -20,6 +22,8 @@ import java.util.Map;
  * 重定向逐跳校验，防止通过跳转绕过上述限制。
  */
 final class ProxyTargets {
+
+    private static final Logger log = LoggerFactory.getLogger(ProxyTargets.class);
 
     /** 上游多为普通 CDN，带浏览器 UA 可避免被反爬规则拦截。 */
     static final String USER_AGENT =
@@ -42,6 +46,19 @@ final class ProxyTargets {
             return validate(URI.create(plain));
         } catch (IllegalArgumentException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "目标地址无效");
+        }
+    }
+
+    /**
+     * 仅用于日志：尽力还原 Base64URL 参数中的目标地址，解码失败时返回可辨识的占位文本，
+     * 不抛异常，也不做任何安全校验（校验仍由 {@link #decode(String)} 完成）。
+     */
+    static String describe(String encoded) {
+        try {
+            String plain = new String(Base64.getUrlDecoder().decode(encoded), StandardCharsets.UTF_8);
+            return plain.isEmpty() ? "(空地址)" : plain;
+        } catch (IllegalArgumentException e) {
+            return "(无法解码，长度 " + encoded.length() + ")";
         }
     }
 
@@ -81,17 +98,29 @@ final class ProxyTargets {
                     .timeout(Duration.ofSeconds(30))
                     .header("User-Agent", USER_AGENT);
             headers.forEach(builder::header);
-            HttpResponse<InputStream> response =
-                    CLIENT.send(builder.GET().build(), HttpResponse.BodyHandlers.ofInputStream());
+            HttpResponse<InputStream> response;
+            try {
+                response = CLIENT.send(builder.GET().build(), HttpResponse.BodyHandlers.ofInputStream());
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                log.warn("[proxy] 请求上游被中断：{}", current);
+                throw e;
+            } catch (Exception e) {
+                // 连接超时、DNS 失败、TLS 握手失败等，保留目标地址便于定位是哪个 CDN 出问题
+                log.warn("[proxy] 请求上游失败：{} -> {}", current, e.toString());
+                throw e;
+            }
             String location = response.headers().firstValue("Location").orElse(null);
             if (response.statusCode() < 300 || response.statusCode() >= 400 || location == null) {
                 return response;
             }
             response.body().close();
             if (hop >= MAX_REDIRECTS) {
+                log.warn("[proxy] 重定向超过 {} 次：{}", MAX_REDIRECTS, target);
                 throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "重定向次数过多");
             }
             current = validate(current.resolve(location));
+            log.debug("[proxy] 第 {} 跳重定向：{}", hop + 1, current);
         }
     }
 }
