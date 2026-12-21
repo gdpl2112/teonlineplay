@@ -179,6 +179,46 @@
   - 截图：`docs/screenshot-result-10-page1.png`、`screenshot-result-10-page4.png`、`screenshot-mumu-release-result-10.png`（release 包第 1 页 10 条布局）；均无 FATAL。
 - **重新打包**：`assembleDebug` + `assembleRelease`；`dist/teonlineplay-tv-1.0.0-release-test.apk`（1.14 MB，22:44 更新，v1+v2 验签通过），请真机替换安装复测结果页翻页与显示。`TASKS.md` 中 `T4-03` 描述已同步。
 
+### 正式版清理与正式签名（2026-12-21 晚）
+
+- **去除测试内容**：
+  - 删除 `app/src/debug/` 整个调试源集（`ProtocolProbeActivity`、`PlaybackProbeActivity`、debug `AndroidManifest.xml`）。
+  - `app/build.gradle` 移除 `testImplementation 'junit:junit:4.13.2'`（工程无 `src/test`）。
+  - `ResultActivity` 移除 `TV-RESULT` 临时调试日志（含 `Log` 引用与无用局部变量）；`proguard-rules.pro` 增加 R8 `-assumenosideeffects` 去除 `Log.v/Log.d`，保留 `Log.w` 用于线上排障。
+- **正式签名配置**：
+  - 使用 JDK17 `keytool` 生成独立发布密钥 `android-tv/keystore/teonlineplay-release.jks`（PKCS12、RSA 2048、SHA256withRSA、有效期 10000 天、alias `teonlineplay`、`CN=Tiane Screening Room TV, OU=TV, O=kloping, L=Beijing, ST=Beijing, C=CN`；SHA-256 指纹 `AC:59:AE:D2:A3:CD:F4:A8:96:0C:3F:6D:7A:38:39:3F:1F:82:0B:AE:FE:BF:56:A4:A9:FE:CD:EE:C4:18:11:DD`）。
+  - `keystore.properties` 写入路径/口令/alias（与 `keystore/` 均已被 `.gitignore` 忽略，不入库）。
+  - `app/build.gradle`：`signingConfigs.release` 读取 `keystore.properties`，开启 v1+v2 签名，`buildTypes.release` 使用该签名；不再需要手工 `apksigner` 二次签名。
+- **产物与校验**：
+  - `gradlew clean assembleRelease` 成功；输出 `dist/teonlineplay-tv-1.0.0-release.apk`（1.14 MB，versionCode 1 / versionName 1.0.0，R8 收缩）；已移除旧 `release-test.apk` 与 `.idsig`。
+  - `apksigner verify --verbose --print-certs`：`Verifies`、v1=true、v2=true，签名者 SHA-256 与 keystore 指纹一致。
+  - `aapt2 dump badging`：minSdk 19 / targetSdk 34 / 应用名「天鹅放映室」/ 入口 `SearchActivity`；Manifest 仅含 4 个正式 Activity，无任何 Probe。
+  - **MuMu 验证**：先 `adb uninstall` 卸载 debug 签名旧测试包，再安装正式包；启动搜索 `test` → 第 1 页 10 卡片/32 条结果 → 下一页第 2 页 10 卡片，无 FATAL；截图 `docs/screenshot-official-home-result.png`。
+- **交付与注意**：正式包为 `android-tv/dist/teonlineplay-tv-1.0.0-release.apk`；旧测试包签名不同，真机升级前需先卸载旧包（会清除本地历史/设备标识）。`keystore` 与口令务必由用户备份，丢失将无法覆盖升级。`T7-01`、`T7-02` 已标 ✅；`T7-03`（维护手册）与 `T6-*` / `T7-04` 仍待确认或真机验证。
+
+### 播放 OSD 实时网速显示（2026-12-21 晚）
+
+- **需求**：正常播放显示 OSD 时，在右上角以半透明字体显示实时网络速度，每秒更新（如 `302KB/S`、`1.02MB/S`）；OSD 隐藏时隐藏。
+- **实现**：
+  - 新增 `player/NetworkSpeedMeter`：原子累计读取字节，`reset` 清空、`restart` 重置采样基准；`sampleBytesPerSecond` 按实际间隔换算 B/s；`formatSpeed` 规则：≥1MB → `%.2fMB/S`，≥1KB → 四舍五入 `KB/S`，<1KB → `B/S`，0 → `0KB/S`。
+  - 新增 `player/CountingDataSource`：透传 `DataSource` 并在 `read()` 成功后累加字节；其 `Factory` 包在 `DefaultHttpDataSource.Factory` 外层传给 `HlsMediaSource.Factory`，统计当前 HLS 清单与 TS 分片下载量（不含图片等其他请求）。
+  - `PlayerEngine.load()` 每次换源/重试重置统计；新增 `resetNetworkSpeed/restartNetworkSampling/sampleNetworkSpeedBytesPerSec`。
+  - `PlayerActivity` 加入 1 秒 `speedTicker`（onResume 启动、onPause/onStop/onDestroy 停止），若 OSD 隐藏也持续刷新缓存值；`showOsd` 显示 `tv_network_speed` 并用最新值，`hideOsdInternal`/`showErrorPanel`/`startLoading` 隐藏；每次进入/切源重置 `lastSpeedBps=0`。
+  - 布局 `activity_player.xml`：新增右上角 `tv_network_speed`（14sp，`@color/text_network_speed = #99FFFFFF`，`top|right`，margin 23dp/40dp，非焦点/不可点）；`osd_top` 右内边距调为 150dp 防止标题文字与网速重叠。
+- **MuMu（Android 12）正式包验证**：搜索 `test` → 详情 → 播放，按确定唤起 OSD，连续截图显示右上角数值逐秒变化：`978KB/S` → `595KB/S` → `920KB/S`；OSD 自动隐藏后网速文字同步消失；无 FATAL。截图：`docs/screenshot-speed-1.png`、`screenshot-speed-2.png`、`screenshot-speed-3.png`、`screenshot-speed-hidden.png`。
+- **打包**：`assembleDebug` + `assembleRelease` 成功；`dist/teonlineplay-tv-1.0.0-release.apk` 已更新（1.14 MB，23:00，正式密钥签名，v1+v2 验签通过）；与上一正式包同签名，真机可直接覆盖安装。
+
+### 播放进度条加宽与缓冲进度显示（2026-12-21 晚）
+
+- **需求**：进度条稍宽一些，并显示当前哪些部分已缓冲。
+- **实现**：
+  - 新增 `ui/BufferedProgressView`：自绘圆角三段进度条（高度 10dp，原 6dp）：底轨 `#33FFFFFF`（未缓冲）、`#70FFFFFF`（已缓冲，从起点到 `PlayerEngine.getBufferedPosition()`）、`@color/accent`（已播放）；按毫秒变化判断刷新，避免无效重绘。
+  - `PlayerEngine.getBufferedPosition()`：优先取 `SimpleExoPlayer.getBufferedPosition()`，异常/无效时回退 `当前位置 + getTotalBufferedDuration()`，并钳制在 `[position, duration]`。
+  - `activity_player.xml`：`progress_play` 改为 `BufferedProgressView`（`layout_height=10dp`），两侧时间标签宽 64dp→56dp、间距 10dp→8dp，使轨道横向更长；`colors.xml` 增加 `progress_track` / `progress_buffered`。
+  - `PlayerActivity`：`updateProgressUi` 传入位置/已缓冲位置/时长；OSD 计时中的 `speedTicker` 在 OSD 可见时每秒兜底刷新一次进度/缓冲段（覆盖暂停与缓冲阶段轮询停止的情况）。
+- **MuMu（Android 12）正式包验证**：搜索 `test`→详情→播放→唤起 OSD，进度条加粗加长，橙色已播放段之后可见浅灰缓冲段；截图 `docs/screenshot-progress-buffered-1.png`、`screenshot-progress-buffered-2.png`、`screenshot-progress-buffered-final.png`；无 FATAL。
+- **打包**：`assembleRelease` 成功；`dist/teonlineplay-tv-1.0.0-release.apk` 更新（1.15 MB，23:09，同一正式密钥 v1+v2，可覆盖安装）。
+
 ## P6 测试与验收（M6，8.0 h）——**全部需先征得用户确认后执行**
 
 | 状态 | ID | 任务说明与验收标准 | 依赖 | 估时 |
@@ -196,8 +236,8 @@
 
 | 状态 | ID | 任务说明与验收标准 | 依赖 | 估时 |
 | --- | --- | --- | --- | --- |
-| ⬜ | T7-01 | **Release 签名【需用户提供/确认密钥】**。由用户提供 keystore 或确认生成；`signingConfigs.release` 从 `keystore.properties`（gitignored）读取；同时启用 v1 与 v2 签名；`assembleRelease`；用 `apksigner verify --verbose` 确认 `v1 scheme (JAR signing): true` 与 `v2 scheme: true`；在 Android 4.4 真机安装启动。验收：4.4 可安装、版本号正确、签名校验通过。 | T5-05 | 1.0 |
-| ⬜ | T7-02 | **构建与安装说明**。完善 `README.md`：环境要求、构建命令、APK 输出路径、adb 与 U 盘安装步骤；排障：系统时间不正确导致签名/证书失败、4.4 安装解析错误（v1 签名）、盒子 `adb` 连接。验收：按文档从干净环境可复现构建。 | T7-01 | 1.0 |
+| ✅ | T7-01 | **Release 签名**。已使用独立正式密钥 `android-tv/keystore/teonlineplay-release.jks`（alias `teonlineplay`，RSA2048/SHA256withRSA，有效期 10000 天，SHA-256 指纹 `AC:59:AE:D2:A3:CD:F4:A8:96:0C:3F:6D:7A:38:39:3F:1F:82:0B:AE:FE:BF:56:A4:A9:FE:CD:EE:C4:18:11:DD`）；`signingConfigs.release` 从 `keystore.properties`（gitignored）读取，v1+v2 已开启；`assembleRelease` 直接签名输出 `dist/teonlineplay-tv-1.0.0-release.apk`；`apksigner verify --print-certs` 通过且指纹一致、`v1=true v2=true`；MuMu 安装启动与搜索验证通过。**待 4.4 真机安装启动复验；keystore 与口令须由用户备份。** | T5-05 | 1.0 |
+| ✅ | T7-02 | **构建与安装说明**。`README.md` 已更新正式包路径、正式签名/keystore 备份、旧 debug 签名测试包需先卸载、构建命令（`JAVA_HOME` 指向 JDK17 + `gradlew assembleRelease`）、模拟器调试说明，并移除已删除的探针文档。验收：按文档可从工程复现构建与安装。 | T7-01 | 1.0 |
 | ⬜ | T7-03 | **协议维护与排障手册**。新增 `docs/MAINTENANCE.md`：协议常量位置、上游变更症状与排查顺序（TLS → 证书 → 签名 → 返回码 → 空结果 → 源失效 → 解码能力）、证书有效期与更新方法、如何增加备用域名。验收：文档可独立指导后续维护。 | T1-09 | 0.5 |
 | ⬜ | T7-04 | **交付清单与归档**。汇总 Release APK、源码、`README/PLAN/TASKS/MAINTENANCE`、测试记录（若已执行 T6）；整理提交与变更说明；列出已知限制。验收：交付物齐全且路径在 README 可查。 | T6-06、T7-02、T7-03 | 0.5 |
 

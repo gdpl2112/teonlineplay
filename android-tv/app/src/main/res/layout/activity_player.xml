@@ -62,7 +62,7 @@
         android:orientation="vertical"
         android:paddingLeft="40dp"
         android:paddingTop="20dp"
-        android:paddingRight="40dp"
+        android:paddingRight="150dp"
         android:paddingBottom="14dp"
         android:visibility="gone">
 
@@ -87,6 +87,22 @@
             android:textSize="14sp" />
     </LinearLayout>
 
+    <!-- 播放 OSD 右上角实时网速（半透明字体，仅 OSD 显示时可见） -->
+    <TextView
+        android:id="@+id/tv_network_speed"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|right"
+        android:layout_marginTop="23dp"
+        android:layout_marginRight="40dp"
+        android:clickable="false"
+        android:focusable="false"
+        android:singleLine="true"
+        android:text="0KB/S"
+        android:textColor="@color/text_network_speed"
+        android:textSize="14sp"
+        android:visibility="gone" />
+
     <LinearLayout
         android:id="@+id/osd_bottom"
         android:layout_width="match_parent"
@@ -108,24 +124,22 @@
 
             <TextView
                 android:id="@+id/tv_position"
-                android:layout_width="64dp"
+                android:layout_width="56dp"
                 android:layout_height="wrap_content"
                 android:textColor="@color/text_primary"
                 android:textSize="13sp" />
 
-            <ProgressBar
+            <top.kloping.teonlineplay.tv.ui.BufferedProgressView
                 android:id="@+id/progress_play"
-                style="?android:attr/progressBarStyleHorizontal"
                 android:layout_width="0dp"
-                android:layout_height="6dp"
-                android:layout_marginLeft="10dp"
-                android:layout_marginRight="10dp"
-                android:layout_weight="1"
-                android:max="1000" />
+                android:layout_height="10dp"
+                android:layout_marginLeft="8dp"
+                android:layout_marginRight="8dp"
+                android:layout_weight="1" />
 
             <TextView
                 android:id="@+id/tv_duration"
-                android:layout_width="64dp"
+                android:layout_width="56dp"
                 android:layout_height="wrap_content"
                 android:gravity="right"
                 android:textColor="@color/text_primary"

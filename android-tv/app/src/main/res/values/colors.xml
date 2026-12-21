@@ -13,4 +13,9 @@
     <color name="scrim">#CC000000</color>
     <color name="scrim_soft">#99000000</color>
     <color name="transparent">#00000000</color>
+    <!-- 播放 OSD 右上角实时网速：半透明白色文字，叠在顶部暗色遮罩上 -->
+    <color name="text_network_speed">#99FFFFFF</color>
+    <!-- 播放进度条：底色（未缓冲）/ 已缓冲段 / 已播放段使用 accent -->
+    <color name="progress_track">#33FFFFFF</color>
+    <color name="progress_buffered">#70FFFFFF</color>
 </resources>

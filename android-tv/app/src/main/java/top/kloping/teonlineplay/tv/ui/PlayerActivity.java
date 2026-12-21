@@ -11,7 +11,6 @@ import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -26,6 +25,7 @@ import top.kloping.teonlineplay.tv.model.VideoDetail;
 import top.kloping.teonlineplay.tv.net.ApiClient;
 import top.kloping.teonlineplay.tv.net.ApiException;
 import top.kloping.teonlineplay.tv.net.AsyncExecutor;
+import top.kloping.teonlineplay.tv.player.NetworkSpeedMeter;
 import top.kloping.teonlineplay.tv.player.PlaySourcePolicy;
 import top.kloping.teonlineplay.tv.player.PlaybackController;
 import top.kloping.teonlineplay.tv.player.PlayerEngine;
@@ -44,6 +44,7 @@ public class PlayerActivity extends BaseActivity {
     private static final long OSD_AUTO_HIDE_MS = 4000L;
     private static final long SEEK_STEP_MS = 10000L;
     private static final long POLL_INTERVAL_MS = 500L;
+    private static final long SPEED_INTERVAL_MS = 1000L;
 
     private FrameLayout rootContainer;
     private SurfaceView surfaceView;
@@ -55,11 +56,12 @@ public class PlayerActivity extends BaseActivity {
 
     private TextView tvPlayerTitle;
     private TextView tvPlayerSource;
+    private TextView tvNetworkSpeed;
     private TextView tvPosition;
     private TextView tvDuration;
     private TextView tvRecovering;
     private TextView tvErrorMessage;
-    private ProgressBar progressPlay;
+    private BufferedProgressView progressPlay;
     private Button btnPlayPause;
     private Button btnSwitchSource;
     private Button btnExit;
@@ -79,6 +81,8 @@ public class PlayerActivity extends BaseActivity {
     private boolean loadingShowing;
     private boolean errorShowing;
     private boolean polling;
+    private boolean speedTicking;
+    private long lastSpeedBps;
 
     private final Runnable progressTicker = new Runnable() {
         @Override
@@ -96,6 +100,29 @@ public class PlayerActivity extends BaseActivity {
             } else {
                 polling = false;
             }
+        }
+    };
+
+    /** 每秒更新一次当前播放流的下载速率；OSD 隐藏时仍刷新数值，显示时直接使用最新值。 */
+    private final Runnable speedTicker = new Runnable() {
+        @Override
+        public void run() {
+            if (!speedTicking) {
+                return;
+            }
+            if (isFinishing() || engine == null) {
+                speedTicking = false;
+                return;
+            }
+            lastSpeedBps = engine.sampleNetworkSpeedBytesPerSec();
+            if (tvNetworkSpeed != null) {
+                tvNetworkSpeed.setText(NetworkSpeedMeter.formatSpeed(lastSpeedBps));
+            }
+            // OSD 可见时同步刷新缓冲进度（暂停/缓冲阶段进度轮询会停止，这里兜底每秒更新）
+            if (osdBottom.getVisibility() == View.VISIBLE) {
+                updateProgressUi();
+            }
+            handler.postDelayed(this, SPEED_INTERVAL_MS);
         }
     };
 
@@ -223,12 +250,12 @@ public class PlayerActivity extends BaseActivity {
 
         tvPlayerTitle = (TextView) findViewById(R.id.tv_player_title);
         tvPlayerSource = (TextView) findViewById(R.id.tv_player_source);
+        tvNetworkSpeed = (TextView) findViewById(R.id.tv_network_speed);
         tvPosition = (TextView) findViewById(R.id.tv_position);
         tvDuration = (TextView) findViewById(R.id.tv_duration);
         tvRecovering = (TextView) findViewById(R.id.tv_recovering);
         tvErrorMessage = (TextView) findViewById(R.id.tv_error_message);
-        progressPlay = (ProgressBar) findViewById(R.id.progress_play);
-        progressPlay.setMax(1000);
+        progressPlay = (BufferedProgressView) findViewById(R.id.progress_play);
 
         btnPlayPause = (Button) findViewById(R.id.btn_play_pause);
         btnSwitchSource = (Button) findViewById(R.id.btn_switch_source);
@@ -288,7 +315,15 @@ public class PlayerActivity extends BaseActivity {
         hasSource = false;
         loadingShowing = true;
         polling = false;
+        lastSpeedBps = 0L;
+        if (engine != null) {
+            engine.resetNetworkSpeed();
+        }
         handler.removeCallbacks(progressTicker);
+        if (tvNetworkSpeed != null) {
+            tvNetworkSpeed.setText(NetworkSpeedMeter.formatSpeed(0L));
+            tvNetworkSpeed.setVisibility(View.GONE);
+        }
         hideErrorPanel();
         hideOsdInternal(false);
         bufferingBox.setVisibility(View.GONE);
@@ -354,6 +389,7 @@ public class PlayerActivity extends BaseActivity {
         handler.removeCallbacks(hideOsdRunnable);
         osdTop.setVisibility(View.GONE);
         osdBottom.setVisibility(View.GONE);
+        tvNetworkSpeed.setVisibility(View.GONE);
         bufferingBox.setVisibility(View.GONE);
         tvRecovering.setVisibility(View.GONE);
 
@@ -450,15 +486,11 @@ public class PlayerActivity extends BaseActivity {
         }
         long pos = engine.getCurrentPosition();
         long duration = engine.getDuration();
+        long buffered = engine.getBufferedPosition();
         tvPosition.setText(DurationUtil.formatClock(pos));
         tvDuration.setText(duration > 0
                 ? DurationUtil.formatClock(duration) : getString(R.string.error_duration_unknown));
-        if (duration > 0) {
-            long progress = Math.min(1000L, pos * 1000L / duration);
-            progressPlay.setProgress((int) progress);
-        } else {
-            progressPlay.setProgress(0);
-        }
+        progressPlay.setProgress(pos, buffered, duration);
     }
 
     private void startPolling() {
@@ -487,6 +519,8 @@ public class PlayerActivity extends BaseActivity {
         }
         osdTop.setVisibility(View.VISIBLE);
         osdBottom.setVisibility(View.VISIBLE);
+        tvNetworkSpeed.setText(NetworkSpeedMeter.formatSpeed(lastSpeedBps));
+        tvNetworkSpeed.setVisibility(View.VISIBLE);
         updatePlayPauseLabel();
         updateProgressUi();
         scheduleHideOsd();
@@ -502,9 +536,25 @@ public class PlayerActivity extends BaseActivity {
         handler.removeCallbacks(hideOsdRunnable);
         osdTop.setVisibility(View.GONE);
         osdBottom.setVisibility(View.GONE);
+        tvNetworkSpeed.setVisibility(View.GONE);
         if (moveFocusToRoot && !errorShowing && !loadingShowing) {
             rootContainer.requestFocus();
         }
+    }
+
+    private void startSpeedTicker() {
+        if (speedTicking || engine == null) {
+            return;
+        }
+        speedTicking = true;
+        engine.restartNetworkSampling();
+        handler.removeCallbacks(speedTicker);
+        handler.postDelayed(speedTicker, SPEED_INTERVAL_MS);
+    }
+
+    private void stopSpeedTicker() {
+        speedTicking = false;
+        handler.removeCallbacks(speedTicker);
     }
 
     // ---------------------------------------------------------------- 遥控器按键
@@ -656,18 +706,21 @@ public class PlayerActivity extends BaseActivity {
         if (engine != null && engine.isPlaying()) {
             startPolling();
         }
+        startSpeedTicker();
     }
 
     @Override
     protected void onPause() {
         super.onPause();
         stopPolling();
+        stopSpeedTicker();
     }
 
     @Override
     protected void onStop() {
         super.onStop();
         stopPolling();
+        stopSpeedTicker();
         if (engine != null && engine.isPlaying()) {
             engine.pause();
         }
@@ -675,6 +728,7 @@ public class PlayerActivity extends BaseActivity {
 
     @Override
     protected void onDestroy() {
+        stopSpeedTicker();
         handler.removeCallbacksAndMessages(null);
         polling = false;
         if (controller != null) {
