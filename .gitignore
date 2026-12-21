@@ -1,3 +1,4 @@
+*.miora
 */dist
 */docs/*.png
 .workbuddy
