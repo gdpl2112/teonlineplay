@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 首页「推荐搜索」固定前两项；其后动态追加 uapis.cn 电影榜单（cinema/web 各前 5） -->
+    <string-array name="hot_words">
+        <item>斗罗大陆</item>
+        <item>最强大脑</item>
+    </string-array>
+</resources>

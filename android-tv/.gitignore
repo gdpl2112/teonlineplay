@@ -1,0 +1,24 @@
+# Android / Gradle
+.gradle/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+*.iml
+.idea/
+
+# Build outputs
+build/
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Signing & secrets (keystore 由用户单独保管，不入库)
+*.jks
+*.keystore
+keystore.properties
+
+# OS
+.DS_Store
+Thumbs.db
