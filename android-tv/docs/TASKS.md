@@ -219,6 +219,31 @@
 - **MuMu（Android 12）正式包验证**：搜索 `test`→详情→播放→唤起 OSD，进度条加粗加长，橙色已播放段之后可见浅灰缓冲段；截图 `docs/screenshot-progress-buffered-1.png`、`screenshot-progress-buffered-2.png`、`screenshot-progress-buffered-final.png`；无 FATAL。
 - **打包**：`assembleRelease` 成功；`dist/teonlineplay-tv-1.0.0-release.apk` 更新（1.15 MB，23:09，同一正式密钥 v1+v2，可覆盖安装）。
 
+### 短集数分页 / 跳集 / 重复集序号修复（2026-12-26）
+
+- **问题**：名侦探柯南真实数据 1285 集（`vod_total=1112`，`vod_collection=1285`）；5 列网格一次铺开导致 257 行、页内半截行被裁切、首次进入焦点丢失；且存在同集序号冲突：`collection=1193` 同时有正常集（id 1289856，「1193」，25 分）与特别篇（id 1291508，title_desc「SP 柯南VS怪盗基德」，1 小时 20 分），旧逻辑按集数序号播放/记录上次观看会始终命中第一条。
+- **修复**：
+  - 分集分页：`DetailActivity` 根据 `grid_episodes` 实际高度与固定行高（56dp+10dp 间距）计算完整可见行数，每页 = 行数 × 5 列（MuMu 800×450dp 上为 2 行=10 集，其他分辨率自适应）；头部显示「第 x/y 页 · 共 N 集」与 上一页/下一页/跳集/正序/倒序；翻页优先保持按钮焦点以便连续翻页；卡片行高固定为 56dp，杜绝半截行。
+  - 跳集面板：`activity_detail.xml` 新增 `jump_overlay` 与纯遥控器数字键盘（1-9/0/清空/删除 + 跳转/取消），支持数字键直输、删除键退格、返回键仅关闭面板；输入集数后定位所在页并聚焦该集（同序号优先正常集，旁边即显示 SP）。
+  - 重复序号：`Episode` 解析 `title_desc`，特别篇展示追加「 SP」后缀（`1193 SP`）；`EpisodeOrder` 对同序号按分集 id 升序稳定排列（正序/倒序均相邻且顺序固定）；`VideoDetail.findEpisodeById`，`DetailActivity` 传 `EXTRA_EPISODE_ID` 给 `PlayerActivity`（旧入口回退集数序号），播放与「上次观看」改按分集 id 持久化（兼容旧 `last_episode_` 索引）。
+  - 焦点修复：`focusItem` 通过 `post`+短间隔重试等待 GridView 子项挂载，并用 `requestFocus/requestFocusFromTouch` 兼容触控模式，解决进入详情页首焦点丢失、上下键落到被裁切第三行的问题。
+- **MuMu（Android 12）正式包验证**：
+  - 搜索 `conan` → 名侦探柯南：第 1 页 `第 1/129 页 · 共 1285 集`，仅 10 张卡片（5×2）完整显示，首项「1」获焦；截图 `docs/screenshot-conan-paged.png`。
+  - 上键从卡片 1 落到「下一页」，连续确定翻到第 2、3 页且焦点保持在按钮；左/右在头部按钮间移动正常。
+  - 跳集：面板显示「共 1285 集，请输入 1-1285」，输入 1193 → 第 120 页，卡片 `1191,1192,1193,1193 SP,1194...`，焦点落在正常「1193」；截图 `docs/screenshot-conan-jump-dialog.png`、`screenshot-conan-jump-1193.png`。
+  - 按右键选「1193 SP」进入播放页：标题 `名侦探柯南 · 1193 SP`、总时长 `1:20:16`、外部源播放正常，证明按唯一 id 定位正确；截图 `docs/screenshot-conan-sp-player.png`。
+  - 返回详情恢复第 120 页并聚焦 `1193 SP`（上次观看 id 生效）；倒序回到第 1 页首项 `1284` 聚焦；倒序跳集 1193 定位第 10 页，仍聚焦正常 1193 且其右侧为 `1193 SP`；跳集面板按返回仅关闭面板并回到「跳集」按钮，不退出详情；无 FATAL。
+- **打包**：`assembleDebug` + `assembleRelease` 成功；`dist/teonlineplay-tv-1.0.0-release.apk` 更新（1.15 MB，18:14，同正式密钥 v1+v2 验签通过，可直接覆盖安装）。
+
+### v1.1 版本更新：Logo 与作者信息（2026-12-26）
+
+- **版本**：`app/build.gradle` 改为 `versionCode 2` / `versionName '1.1'`。
+- **Logo 设计**：生成天鹅主题品牌主视觉（`brand/swan_screening_logo.png`，2048×2048）：金色胶片齿孔圆环内为优雅天鹅与实心播放三角，底部稻穗与波浪，深海军蓝 `#0E1116` 圆角方形底，暖金 `#D9A45B` + 象牙白 `#F5F1E8`；`brand/build_logo_assets.py` 裁圆角透明并对齐生成 `mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher.png`（48/72/96/144/192px）与 `drawable-xhdpi/ic_logo.png`（160px）。
+- **Manifest**：`android:icon` 从系统默认图标改为 `@mipmap/ic_launcher`。
+- **首页品牌区**：`activity_search.xml` 顶部改为「52dp Logo + 天鹅放映室标题 + 描述」横排；下方新增作者行左「作者 github@kloping」、右版本 `v1.1`（`strings.xml` 新增 `home_author` / `app_version_short`）。
+- **MuMu（Android 12）验证**：覆盖安装 v1.1 成功；桌面启动图标正确显示天鹅 Logo 与「天鹅放映室」；首页 Logo 54dp 渲染清晰，文本包含「作者 github@kloping」「v1.1」，推荐搜索与历史区域布局正常；无 FATAL。截图 `docs/screenshot-v1.1-home.png`、`docs/screenshot-v1.1-launcher.png`。
+- **打包**：`assembleDebug` + `assembleRelease` 成功；`dist/teonlineplay-tv-1.1-release.apk`（1.29 MB，18:36，同正式密钥 v1+v2 验签通过；`aapt2 dump badging` 确认 versionCode 2 / versionName 1.1 / 5 档图标资源）；旧 `1.0.0-release` 文件已清理，同签名可直接 `install -r` 覆盖安装。
+
 ## P6 测试与验收（M6，8.0 h）——**全部需先征得用户确认后执行**
 
 | 状态 | ID | 任务说明与验收标准 | 依赖 | 估时 |

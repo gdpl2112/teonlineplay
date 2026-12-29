@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>筑梦13班 成绩总表</title>
+<style>
+  :root{
+    --paper: #F3F4F1;
+    --surface: #FFFFFF;
+    --ink: #171A1D;
+    --ink-soft: #626A72;
+    --ink-faint: #8D959C;
+    --rule: #DCE0DB;
+    --rule-soft: #EAEDE9;
+    --accent: #1D6A63;
+    --accent-deep: #114B46;
+    --accent-wash: #E4EEEC;
+    --heat: 178, 58, 44;
+    --heat-ink: #A63325;
+    --serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STZhongsong", "SimSun", serif;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", sans-serif;
+  }
+  *{ box-sizing: border-box; }
+  html, body{ margin: 0; padding: 0; }
+  body{
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .page{ max-width: 1320px; margin: 0 auto; padding: 40px 28px 56px; }
+
+  /* ---------- 抬头 ---------- */
+  .masthead{
+    display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+    gap: 24px 40px;
+    padding-bottom: 20px;
+    border-bottom: 2px solid var(--ink);
+  }
+  .masthead h1{
+    font-family: var(--serif);
+    font-weight: 700;
+    font-size: clamp(28px, 3.4vw, 40px);
+    letter-spacing: .02em;
+    line-height: 1.15;
+    margin: 0 0 6px;
+  }
+  .masthead .sub{
+    margin: 0;
+    color: var(--ink-soft);
+    font-size: 13px;
+    letter-spacing: .04em;
+  }
+  .stats{ display: flex; gap: 0; margin: 0; }
+  .stats > div{ padding: 0 22px; border-left: 1px solid var(--rule); }
+  .stats > div:first-child{ border-left: 0; padding-left: 0; }
+  .stats > div:last-child{ padding-right: 0; }
+  .stats dt{ color: var(--ink-faint); font-size: 12px; letter-spacing: .06em; margin: 0 0 2px; }
+  .stats dd{ margin: 0; font-family: var(--serif); font-weight: 700; font-size: 24px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .stats dd small{ font-family: var(--sans); font-weight: 400; font-size: 12px; color: var(--ink-soft); margin-left: 3px; }
+
+  /* ---------- 工具条 ---------- */
+  .toolbar{
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 12px 28px;
+    padding: 14px 0 16px;
+  }
+  .hint{ color: var(--ink-soft); font-size: 13px; margin: 0; }
+  .hint b{ color: var(--ink); font-weight: 600; }
+  .tools{ display: flex; align-items: center; gap: 18px; }
+  .search{ position: relative; }
+  .search input{
+    width: 200px; padding: 7px 28px 7px 10px;
+    font: inherit; font-size: 13px; color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--rule); border-radius: 3px;
+    outline: none; transition: border-color .15s, box-shadow .15s;
+  }
+  .search input:focus{ border-color: var(--accent); box-shadow: 0 0 0 3px rgba(29,106,99,.14); }
+  .search input::placeholder{ color: var(--ink-faint); }
+  .search .clear{
+    position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+    border: 0; background: none; color: var(--ink-faint); cursor: pointer;
+    font-size: 15px; line-height: 1; padding: 2px 4px; display: none;
+  }
+  .search.has-value .clear{ display: block; }
+  .search .clear:hover{ color: var(--ink); }
+  .count{ font-size: 12px; color: var(--ink-faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .reset{
+    appearance: none; border: 1px solid var(--rule); background: var(--surface);
+    color: var(--ink-soft); font: inherit; font-size: 12px;
+    padding: 6px 12px; border-radius: 3px; cursor: pointer;
+    transition: color .15s, border-color .15s, background .15s;
+  }
+  .reset:hover{ color: var(--accent-deep); border-color: var(--accent); background: var(--accent-wash); }
+  .reset:focus-visible, .clear:focus-visible{ outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* ---------- 表格 ---------- */
+  .sheet{
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .scroller{
+    overflow: auto;
+    max-height: min(76vh, 900px);
+    overscroll-behavior: contain;
+  }
+  table{
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-variant-numeric: tabular-nums;
+    font-size: 13px;
+  }
+  thead th{
+    position: sticky; top: 0; z-index: 5;
+    background: #F7F8F6;
+    color: var(--ink-soft);
+    font-weight: 500;
+    font-size: 12.5px;
+    letter-spacing: .05em;
+    text-align: right;
+    padding: 11px 10px;
+    border-bottom: 1px solid var(--rule);
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    transition: color .15s, background .15s;
+  }
+  thead th:hover{ color: var(--ink); background: #EEF1ED; }
+  thead th:focus-visible{ outline: 2px solid var(--accent); outline-offset: -2px; }
+  thead th.static{ cursor: default; }
+  thead th.static:hover{ color: var(--ink-soft); background: #F7F8F6; }
+
+  thead th .th-inner{ display: inline-flex; align-items: center; gap: 4px; }
+  thead th .caret{
+    display: inline-block; width: 8px; height: 10px; position: relative;
+    opacity: 0; transition: opacity .15s;
+  }
+  thead th .caret::before, thead th .caret::after{
+    content: ""; position: absolute; left: 1px;
+    border-left: 3.5px solid transparent; border-right: 3.5px solid transparent;
+  }
+  thead th .caret::before{ top: 0; border-bottom: 4px solid currentColor; }
+  thead th .caret::after{ bottom: 0; border-top: 4px solid currentColor; }
+  thead th:hover .caret{ opacity: .35; }
+  thead th.sorted{ color: var(--accent-deep); background: var(--accent-wash); font-weight: 600; }
+  thead th.sorted .caret{ opacity: 1; }
+  thead th.sorted.asc .caret::after{ opacity: .25; }
+  thead th.sorted.desc .caret::before{ opacity: .25; }
+
+  tbody td{
+    padding: 7px 10px;
+    text-align: right;
+    border-bottom: 1px solid var(--rule-soft);
+    white-space: nowrap;
+    color: var(--ink);
+  }
+  tbody tr:last-child td{ border-bottom: 0; }
+  tbody tr:hover td{ background: #F2F6F4; }
+  tbody tr:hover td.c-name, tbody tr:hover td.c-order{ background: #F2F6F4; }
+
+  /* 左侧固定两列 */
+  .c-order{ width: 46px; min-width: 46px; text-align: center !important; }
+  .c-name{ width: 84px; min-width: 84px; text-align: left !important; }
+  thead th.c-order, thead th.c-name{ position: sticky; z-index: 7; }
+  tbody td.c-order, tbody td.c-name, tfoot td.c-order, tfoot td.c-name{ position: sticky; z-index: 3; background: var(--surface); }
+  thead th.c-order{ left: 0; }
+  thead th.c-name{ left: 46px; }
+  tbody td.c-order, tfoot td.c-order{ left: 0; }
+  tbody td.c-name, tfoot td.c-name{ left: 46px; }
+  /* 固定列右侧分隔阴影 */
+  thead th.c-name{ box-shadow: 1px 0 0 var(--rule); }
+  tbody td.c-name, tfoot td.c-name{ box-shadow: 1px 0 0 var(--rule-soft); }
+
+  tbody td.c-order{ color: var(--ink-faint); font-size: 12px; }
+  tbody tr.top3 td.c-order{ color: var(--heat-ink); font-weight: 700; }
+  tbody td.c-name{ font-weight: 600; letter-spacing: .02em; }
+
+  tbody td.num{ position: relative; }
+  tbody td.num::before{
+    content: ""; position: absolute; inset: 3px 4px; border-radius: 2px;
+    background: rgba(var(--heat), var(--h, 0));
+    pointer-events: none;
+  }
+  tbody td.num .v{ position: relative; }
+  tbody td.num.best .v{ color: var(--heat-ink); font-weight: 700; }
+  tbody td.neg{ color: var(--ink-soft); }
+  tbody td.dim{ color: var(--ink-faint); }
+
+  tfoot td{
+    position: sticky; bottom: 0; z-index: 6;
+    background: #F7F8F6;
+    border-top: 1px solid var(--rule);
+    padding: 9px 10px;
+    text-align: right;
+    font-size: 12.5px;
+    color: var(--ink-soft);
+    white-space: nowrap;
+  }
+  tfoot td.c-name{ font-weight: 500; letter-spacing: .04em; color: var(--ink); }
+  tfoot td .v{ font-variant-numeric: tabular-nums; }
+
+  .empty{
+    padding: 48px 20px; text-align: center; color: var(--ink-soft); font-size: 13px;
+  }
+
+  /* 滚动条 */
+  .scroller::-webkit-scrollbar{ height: 10px; width: 10px; }
+  .scroller::-webkit-scrollbar-thumb{ background: #C9CEC8; border-radius: 5px; border: 2px solid var(--surface); }
+  .scroller::-webkit-scrollbar-track{ background: transparent; }
+
+  @media (max-width: 720px){
+    .page{ padding: 24px 14px 40px; }
+    .stats > div{ padding: 0 14px; }
+    .stats dd{ font-size: 20px; }
+    .search input{ width: 160px; }
+    .scroller{ max-height: 72vh; }
+    tbody td{ padding: 7px 8px; }
+    thead th{ padding: 10px 8px; }
+  }
+  @media (prefers-reduced-motion: reduce){
+    *{ transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="masthead">
+    <div>
+      <h1>筑梦13班成绩总表</h1>
+      <p class="sub">语文 · 数学 · 英语 · 物理 · 化学 · 生物 · 政治 · 历史 · 地理　九科原始分，总分满分 750</p>
+    </div>
+    <dl class="stats">
+      <div><dt>参考人数</dt><dd id="statCount">60<small>人</small></dd></div>
+      <div><dt>班级均分</dt><dd id="statAvg">544.5</dd></div>
+      <div><dt>最高总分</dt><dd id="statMax">681</dd></div>
+    </dl>
+  </header>
+
+  <div class="toolbar">
+    <p class="hint">点击任一列标题即按该列排序，再点一次切换升降序；名次列会同步给出<b>该列排名</b>（同分并列）。</p>
+    <div class="tools">
+      <div class="search" id="searchWrap">
+        <input id="searchInput" type="search" placeholder="搜姓名或座位号" autocomplete="off" aria-label="按姓名或座位号筛选">
+        <button class="clear" id="clearBtn" type="button" aria-label="清空搜索">×</button>
+      </div>
+      <span class="count" id="visibleCount">60 / 60</span>
+      <button class="reset" id="resetBtn" type="button">恢复原始名次</button>
+    </div>
+  </div>
+
+  <div class="sheet">
+    <div class="scroller" id="scroller">
+      <table id="scoreTable">
+        <thead id="thead"></thead>
+        <tbody id="tbody"></tbody>
+        <tfoot id="tfoot"></tfoot>
+      </table>
+      <div class="empty" id="empty" hidden>没有找到匹配的学生，试试只输姓氏或座位号后四位。</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var SUBJECTS = ["语文","数学","英语","物理","化学","生物","政治","历史","地理"];
+
+  // 每行：[姓名, 座位号, 语, 数, 英, 物, 化, 生, 政, 史, 地, 总分, 年级名次]
+  var RAW = [
+    ["刘昊轩","1413",96,110,78.5,50,69,77,56,81,63,681,174],
+    ["张紫薇","1323",107,78,92.5,53,73,63,65,89,60,681,174],
+    ["邓宇辉","3401",90,91,74,72,81,59,59,67,46,639,361],
+    ["曹恩熙","2810",111,86,103,47,35,58,55,73,59,627,431],
+    ["范波","1723",85,85,91,55,50,65,56,81,56,624,447],
+    ["李家","1912",78,104,48.5,61,61,76,47,78,57,611,553],
+    ["卢紫鑫","1225",103,81,83.5,40,55,51,67,71,57,609,569],
+    ["朱家骏","1620",87,124,62,48,62,39,54,72,60,608,574],
+    ["韩闰雨","3501",89,101,70,63,65,64,31,73,48,604,606],
+    ["陈璟玉","1401",82,108,55.5,52,52,74,56,71,48,599,653],
+    ["陈科言","2704",91,91,66,37,68,62,50,67,62,594,695],
+    ["朱梓诺","3104",99,96,69.5,48,32,50,63,91,44,593,707],
+    ["魏雨桐","1605",96,104,64,43,48,48,54,78,57,592,714],
+    ["凡锦程","1616",87,91,63,34,64,60,54,70,65,588,747],
+    ["韩依依","2601",88,105,92.5,33,34,48,62,74,50,587,765],
+    ["郭梓明","2206",92,79,56,35,76,65,60,67,56,586,773],
+    ["袁晨旭","2908",89,101,79.5,30,48,53,55,77,53,586,777],
+    ["涂志政","6403",43,88,69.5,62,51,36,70,82,79,581,820],
+    ["张梓涵","3605",99,82,118,39,51,44,48,64,36,581,820],
+    ["卢承志","4739",81,109,66.5,57,45,47,49,63,52,570,932],
+    ["周思琪","3214",103,73,72.5,30,26,60,55,73,77,570,932],
+    ["苏逸凡","1619",94,55,71.5,28,54,63,64,73,65,568,955],
+    ["谢梦妍","2409",86,75,93.5,47,42,43,51,71,57,566,971],
+    ["许诺","3928",101,64,93,44,29,49,55,70,57,562,1005],
+    ["郭景天","4519",95,73,60,46,35,45,59,82,66,561,1013],
+    ["孙博雅","6320",86,60,81.5,58,31,48,57,90,49,561,1019],
+    ["于秉正","3201",87,85,71,51,46,59,41,65,55,560,1022],
+    ["李鸿","5525",97,69,75.5,45,49,62,40,71,50,559,1041],
+    ["刘湛源","4406",77,98,72,38,53,53,44,69,50,554,1088],
+    ["唐浩淼","4201",106,41,58.5,34,52,58,61,80,60,551,1126],
+    ["孟爽","4512",93,58,78,40,33,51,56,75,61,545,1184],
+    ["丁熙赟","3906",91,69,64.5,36,48,52,53,72,57,543,1217],
+    ["黄雨婷","6323",98,68,86.5,30,35,31,56,70,58,533,1323],
+    ["张思琪","5427",84,73,76.5,39,25,35,56,73,71,533,1323],
+    ["周子阳","4410",86,87,64,30,53,41,52,65,54,532,1334],
+    ["张晶晶","4611",92,90,74.5,37,29,34,47,74,52,530,1353],
+    ["陈展翔","5914",81,85,80.5,36,26,34,47,74,63,527,1395],
+    ["曹心怡","3708",96,72,65.5,41,37,42,51,66,52,523,1449],
+    ["陶安琪","4816",93,39,116,23,25,44,57,74,50,521,1459],
+    ["许智宇","4726",80,111,58.5,41,38,48,44,55,40,516,1513],
+    ["曹意涵","4811",82,65,76,40,38,36,51,73,54,515,1518],
+    ["李筱萱","5412",98,53,88,21,19,30,64,84,58,515,1518],
+    ["仇佳慧","6030",91,94,57,42,34,28,48,70,46,510,1586],
+    ["柳博文","5620",84,66,57,37,28,41,67,70,55,505,1644],
+    ["陶韵涵","4237",89,69,74,25,24,31,62,73,56,503,1666],
+    ["陈耀光","4440",87,81,60,25,28,38,50,67,65,501,1685],
+    ["位硕可","4618",78,73,41.5,33,49,59,41,60,64,499,1715],
+    ["王雨涵","6031",73,76,51.5,40,36,42,54,69,53,495,1753],
+    ["张柯妍","6333",92,88,59.5,27,27,38,36,71,52,491,1782],
+    ["李依娜","4828",87,87,46,39,39,60,38,55,35,486,1834],
+    ["李子晨","5310",71,82,70.5,25,21,52,54,76,34,486,1836],
+    ["张奇伟","5102",77,102,72,42,40,41,23,39,49,485,1847],
+    ["刘翔宇","4908",84,52,61,27,37,35,46,79,61,482,1875],
+    ["朱茹雪","6022",99,67,57,28,23,27,37,75,62,475,1951],
+    ["汤静新","5311",88,59,51,16,29,39,59,73,59,473,1968],
+    ["李怡然","5514",88,31,101,24,23,34,48,76,44,469,2006],
+    ["谷雨晨","4807",79,75,51,28,30,42,43,72,37,457,2104],
+    ["卢甘","4721",83,54,72,25,32,37,40,67,38,448,2162],
+    ["祁钲驭","7013",71,47,67,43,33,19,32,69,47,428,2258],
+    ["张祥翔","6914",90,36,41.5,32,25,17,35,70,41,388,2333]
+  ];
+
+  // 字段定义：key 与取值函数
+  var STUDENTS = RAW.map(function(r, i){
+    var o = { id:i, classRank:i+1, name:r[0], seat:r[1], total:r[11], gradeRank:r[12], s:{} };
+    SUBJECTS.forEach(function(name, j){ o.s[name] = r[2+j]; });
+    return o;
+  });
+
+  function valueOf(st, key){
+    if (key === "total") return st.total;
+    if (key === "gradeRank") return st.gradeRank;
+    if (key === "seat") return Number(st.seat);
+    if (key === "classRank") return st.classRank;
+    if (key === "name") return st.name;
+    return st.s[key];
+  }
+
+  // 列定义
+  var COLUMNS = [
+    { key:"classRank", label:"名次", sortKey:"classRank", cls:"c-order", staticHead:true, title:"当前排序下的名次（同分并列）；点击此处恢复原始班名顺序" },
+    { key:"name",      label:"姓名", sortKey:"name",      cls:"c-name" },
+  ];
+  SUBJECTS.forEach(function(n){ COLUMNS.push({ key:n, label:n, sortKey:n, num:true, heat:true }); });
+  COLUMNS.push({ key:"total", label:"总分", sortKey:"total", num:true, heat:true, strong:true });
+  COLUMNS.push({ key:"gradeRank", label:"年级名次", sortKey:"gradeRank", num:true, muted:true });
+  COLUMNS.push({ key:"seat", label:"座位号", sortKey:"seat", num:true, muted:true });
+
+  // 每列的最小/最大值（用于热力背景）
+  var RANGE = {};
+  SUBJECTS.concat(["total"]).forEach(function(k){
+    var vals = STUDENTS.map(function(st){ return valueOf(st, k); });
+    RANGE[k] = { min: Math.min.apply(null, vals), max: Math.max.apply(null, vals) };
+  });
+
+  var state = { key:"classRank", dir:"asc", q:"" };
+
+  var thead = document.getElementById("thead");
+  var tbody = document.getElementById("tbody");
+  var tfoot = document.getElementById("tfoot");
+  var scroller = document.getElementById("scroller");
+  var emptyBox = document.getElementById("empty");
+  var table = document.getElementById("scoreTable");
+  var searchInput = document.getElementById("searchInput");
+  var searchWrap = document.getElementById("searchWrap");
+  var clearBtn = document.getElementById("clearBtn");
+  var resetBtn = document.getElementById("resetBtn");
+  var visibleCount = document.getElementById("visibleCount");
+
+  function esc(s){
+    return String(s).replace(/[&<>"]/g, function(c){
+      return ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" })[c];
+    });
+  }
+
+  function fmt(v){
+    return (Math.round(v * 10) / 10).toString();
+  }
+
+  /* 渲染表头 */
+  function renderHead(){
+    var html = "<tr>";
+    COLUMNS.forEach(function(col){
+      var sorted = state.key === col.sortKey;
+      var cls = [];
+      if (col.cls) cls.push(col.cls);
+      if (col.staticHead) cls.push("static");
+      if (sorted) cls.push("sorted", state.dir);
+      var aria = sorted ? (state.dir === "asc" ? "ascending" : "descending") : "none";
+      html += '<th class="' + cls.join(" ") + '" data-key="' + col.sortKey + '"'
+           + (col.staticHead ? "" : ' tabindex="0" role="button"')
+           + ' aria-sort="' + aria + '"'
+           + ' title="' + (col.title ? col.title : "点击按" + col.label + "排序") + '">'
+           + '<span class="th-inner">' + esc(col.label) + '<span class="caret" aria-hidden="true"></span></span></th>';
+    });
+    html += "</tr>";
+    thead.innerHTML = html;
+  }
+
+  /* 计算当前显示顺序 + 并列名次 */
+  function computeView(){
+    var q = state.q.trim().toLowerCase();
+    var list = STUDENTS.filter(function(st){
+      if (!q) return true;
+      return st.name.toLowerCase().indexOf(q) !== -1 || st.seat.indexOf(q) !== -1;
+    });
+    var key = state.key, dir = state.dir === "asc" ? 1 : -1;
+    list = list.slice().sort(function(a, b){
+      var va = valueOf(a, key), vb = valueOf(b, key);
+      var d;
+      if (typeof va === "string") d = va.localeCompare(vb, "zh-Hans-CN");
+      else d = va - vb;
+      if (d !== 0) return d * dir;
+      return a.classRank - b.classRank; // 同值按原始班名稳定排序
+    });
+    // 名次（并列同名次，下一名跳位）
+    var ranks = [], prevVal = null, prevRank = 0;
+    list.forEach(function(st, i){
+      var v = valueOf(st, key);
+      if (prevVal !== null && v === prevVal) ranks.push(prevRank);
+      else { prevRank = i + 1; ranks.push(prevRank); }
+      prevVal = v;
+    });
+    return { list:list, ranks:ranks };
+  }
+
+  function heatAlpha(key, v){
+    var r = RANGE[key];
+    if (!r || r.max === r.min) return 0;
+    var t = (v - r.min) / (r.max - r.min);
+    return (0.015 + 0.175 * Math.pow(t, 1.5)).toFixed(3);
+  }
+
+  function render(){
+    renderHead();
+    var view = computeView();
+    var list = view.list, ranks = view.ranks;
+    var sortCol = COLUMNS.filter(function(c){ return c.sortKey === state.key; })[0];
+    var maxInSort = null;
+    if (sortCol && sortCol.heat && list.length){
+      maxInSort = Math.max.apply(null, list.map(function(st){ return valueOf(st, state.key); }));
+    }
+
+    var html = "";
+    list.forEach(function(st, i){
+      var rankCls = ranks[i] <= 3 ? " top3" : "";
+      html += '<tr class="' + rankCls.trim() + '" data-id="' + st.id + '">';
+      html += '<td class="c-order">' + ranks[i] + "</td>";
+      html += '<td class="c-name">' + esc(st.name) + "</td>";
+      SUBJECTS.forEach(function(sub){
+        var v = st.s[sub];
+        var isBest = (state.key === sub && v === maxInSort);
+        html += '<td class="num' + (isBest ? " best" : "") + '" style="--h:' + heatAlpha(sub, v) + '"><span class="v">' + fmt(v) + "</span></td>";
+      });
+      var totalBest = (state.key === "total" && st.total === maxInSort);
+      html += '<td class="num' + (totalBest ? " best" : "") + '" style="--h:' + heatAlpha("total", st.total) + '"><span class="v">' + fmt(st.total) + "</span></td>";
+      html += '<td class="num muted"><span class="v">' + st.gradeRank + "</span></td>";
+      html += '<td class="num muted"><span class="v">' + esc(st.seat) + "</span></td>";
+      html += "</tr>";
+    });
+    tbody.innerHTML = html;
+
+    emptyBox.hidden = list.length > 0;
+    table.style.display = list.length ? "" : "none";
+    visibleCount.textContent = list.length + " / " + STUDENTS.length;
+
+    renderFoot(list);
+  }
+
+  /* 表尾：均分 / 最高 / 最低（随筛选联动） */
+  function renderFoot(list){
+    var n = list.length;
+    var html = "<tr>";
+    html += '<td class="c-order"></td><td class="c-name">班级均分</td>';
+    if (!n){
+      html += '<td colspan="' + (SUBJECTS.length + 4) + '">—</td></tr>';
+      tfoot.innerHTML = html;
+      return;
+    }
+    var sum = function(arr){ return arr.reduce(function(a, b){ return a + b; }, 0); };
+    SUBJECTS.forEach(function(sub){
+      var avg = sum(list.map(function(st){ return st.s[sub]; })) / n;
+      html += '<td><span class="v">' + avg.toFixed(1) + "</span></td>";
+    });
+    var avgTotal = sum(list.map(function(st){ return st.total; })) / n;
+    html += '<td><span class="v">' + avgTotal.toFixed(1) + "</span></td>";
+    html += "<td>—</td><td>—</td>";
+    html += "</tr>";
+    tfoot.innerHTML = html;
+  }
+
+  /* 事件 */
+  function onHeadActivate(key){
+    var col = COLUMNS.filter(function(c){ return c.sortKey === key; })[0];
+    if (!col || col.staticHead){
+      state.key = "classRank";
+      state.dir = "asc";
+    } else if (state.key === key){
+      state.dir = state.dir === "asc" ? "desc" : "asc";
+    } else {
+      state.key = key;
+      // 分数类默认从高到低，名次/座位号类默认从小到大，姓名按拼音
+      state.dir = (key === "seat" || key === "name") ? "asc" : "desc";
+    }
+    scroller.scrollTop = 0;
+    render();
+  }
+
+  thead.addEventListener("click", function(e){
+    var th = e.target.closest("th");
+    if (th && th.dataset.key) onHeadActivate(th.dataset.key);
+  });
+  thead.addEventListener("keydown", function(e){
+    if (e.key !== "Enter" && e.key !== " ") return;
+    var th = e.target.closest("th");
+    if (th && th.dataset.key){ e.preventDefault(); onHeadActivate(th.dataset.key); }
+  });
+
+  searchInput.addEventListener("input", function(){
+    state.q = this.value;
+    searchWrap.classList.toggle("has-value", this.value.length > 0);
+    render();
+  });
+  clearBtn.addEventListener("click", function(){
+    searchInput.value = "";
+    state.q = "";
+    searchWrap.classList.remove("has-value");
+    searchInput.focus();
+    render();
+  });
+  resetBtn.addEventListener("click", function(){
+    state.key = "classRank";
+    state.dir = "asc";
+    render();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

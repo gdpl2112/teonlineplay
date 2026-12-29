@@ -57,10 +57,20 @@ public final class VideoDetail {
         return new VideoDetail(result);
     }
 
-    /** 按集数序号查找分集，找不到返回 null */
+    /** 按集数序号查找分集，找不到返回 null（同序号多条时返回第一条，仅供旧数据兜底） */
     public Episode findEpisode(int episodeIndex) {
         for (Episode episode : episodes) {
             if (episode.index == episodeIndex) {
+                return episode;
+            }
+        }
+        return null;
+    }
+
+    /** 按唯一分集 id 查找（同序号正常集与 SP 特别篇不会混淆），找不到返回 null */
+    public Episode findEpisodeById(long episodeId) {
+        for (Episode episode : episodes) {
+            if (episode.id == episodeId) {
                 return episode;
             }
         }

@@ -61,12 +61,12 @@ android-tv/
 ## 当前状态与正式版本（2026-12-21）
 
 - **P0 ~ P5 开发完成**：协议层、播放层、图片缓存、四个正式页面（搜索/结果/详情/播放 OSD）、遥控器按键、全屏主题、R8 混淆与正式签名。
-- **正式版本**：`dist/teonlineplay-tv-1.0.0-release.apk`（1.14 MB，versionCode 1 / versionName 1.0.0，R8 收缩，v1+v2 签名校验通过）。
+- **正式版本**：`dist/teonlineplay-tv-1.1-release.apk`（**1.29 MB，versionCode 2 / versionName 1.1**，R8 收缩，v1+v2 签名校验通过）。v1.1 更换天鹅主题 Launcher 图标（`mipmap-*/ic_launcher.png`，源图与生成脚本在 `brand/`），首页新增 Logo 品牌区、作者「作者 github@kloping」与版本号 `v1.1`。
 - **正式签名**：独立发布密钥 `keystore/teonlineplay-release.jks`（alias `teonlineplay`，证书 SHA-256 指纹 `AC:59:AE:D2:A3:CD:F4:A8:96:0C:3F:6D:7A:38:39:3F:1F:82:0B:AE:FE:BF:56:A4:A9:FE:CD:EE:C4:18:11:DD`，有效期 10000 天）；口令与路径在 `keystore.properties`（两者均已加入 `.gitignore`，不入库）。**务必备份 keystore 与口令；丢失后无法对已安装用户进行覆盖升级。**
 - **清理测试内容**：已删除 `app/src/debug` 协议/播放探针、移除 JUnit 测试依赖、移除结果页临时调试日志；R8 规则去除 `Log.v/Log.d`（保留 `Log.w` 用于线上排障）。
 - **从旧测试包升级**：旧测试包使用 Android debug keystore 临时签名，与正式包签名不同，真机上需先卸载旧测试包再安装正式包（会清除应用内搜索历史/设备标识等本地数据）：
   `adb uninstall top.kloping.teonlineplay.tv`，再执行下方安装命令。
-- **已完成功能**：协议层（MD5 签名、AES 解密、访客 token）；搜索/详情/选集/换源/播放全流程；播放 OSD 右上角半透明实时网速（每秒刷新，统计当前 HLS 流实际下载字节，如 `978KB/S`、`1.02MB/S`，OSD 隐藏时同步隐藏）；首页推荐搜索（固定第 1 斗罗大陆、第 2 最强大脑 + uapis.cn 电影榜单 cinema/web 各前 5，失败时仅显示固定两项）；结果页 **5 列 × 2 行、每页最多 10 条**，卡片高度随屏幕自适应，上游多余条目存入内存缓冲 `SearchBuffer`，翻页优先内存切页、不足时再请求上游下一页（`下一页` 始终可用）；详情排序切换后焦点落到新列表首项；播放页左右键随时 ±10 秒快进快退，OSD 按钮焦点切换、自动隐藏、重试/换源/重新取源容错、三段式播放/缓冲进度条；APK 内置 DigiCert 与 Let's Encrypt ISRG Root X1/X2 证书兼容 Android 4.4 的 TLS 栈。
+- **已完成功能**：协议层（MD5 签名、AES 解密、访客 token）；搜索/详情/选集/换源/播放全流程；播放 OSD 右上角半透明实时网速（每秒刷新，统计当前 HLS 流实际下载字节，如 `978KB/S`、`1.02MB/S`，OSD 隐藏时同步隐藏）；首页推荐搜索（固定第 1 斗罗大陆、第 2 最强大脑 + uapis.cn 电影榜单 cinema/web 各前 5，失败时仅显示固定两项）；结果页 **5 列 × 2 行、每页最多 10 条**，卡片高度随屏幕自适应，上游多余条目存入内存缓冲 `SearchBuffer`，翻页优先内存切页、不足时再请求上游下一页（`下一页` 始终可用）；详情支持分集分页（按屏幕可见整行×5列）、上一页/下一页与「跳集」数字键盘面板直达任意集数，重复集序号（如正常集与 SP 特别篇）稳定相邻并区分显示、按唯一分集 id 播放与记录观看位置；播放页左右键随时 ±10 秒快进快退，OSD 按钮焦点切换、自动隐藏、重试/换源/重新取源容错、三段式播放/缓冲进度条；APK 内置 DigiCert 与 Let's Encrypt ISRG Root X1/X2 证书兼容 Android 4.4 的 TLS 栈。
 - **已在 MuMu（Android 12）验证**：正式包安装启动、搜索 `test` 32 条、第 1/2 页 5×2=10 卡片、翻页正常、无 FATAL；截图 `docs/screenshot-official-home-result.png`。此前同一代码基线的 release 包已验证搜索→详情→播放（起播约 1.6s、暂停/快进 10s/换源）→返回栈→搜索历史，以及失败转移/重新取源探针场景。
 - **上游实况**：样本的默认源 `zd.hjhggs.com` 当前返回 HTTP 错误，外部源与备用高清2（`chw.ycblhs.com`）可播；应用会自动换源恢复。
 - **待真机验证**：Android 4.4 上内置证书 + TLS 1.2、遥控器实体按键、4.4 解码与性能、30 分钟连续播放、内存占用（T3-04/T2-08/T6）。
@@ -74,7 +74,7 @@ android-tv/
 
 ```powershell
 & 'C:\envs\android-sdk\platform-tools\adb.exe' uninstall top.kloping.teonlineplay.tv
-& 'C:\envs\android-sdk\platform-tools\adb.exe' install 'D:\Projects\kloping\teonlineplay\android-tv\dist\teonlineplay-tv-1.0.0-release.apk'
+& 'C:\envs\android-sdk\platform-tools\adb.exe' install 'D:\Projects\kloping\teonlineplay\android-tv\dist\teonlineplay-tv-1.1-release.apk'
 ```
 
 ## 构建环境说明
@@ -98,7 +98,7 @@ $env:JAVA_HOME = 'C:\envs\jdk-17.0.15'
 ## 模拟器调试（MuMu Android 12）
 
 - MuMu 启动后连接：`adb connect 127.0.0.1:16384`（具体端口以 `MuMuManager.exe info -v 0` 返回的 `adb_port` 为准）。
-- 安装并启动：`adb -s 127.0.0.1:16384 install -r dist\teonlineplay-tv-1.0.0-release.apk`，`adb -s 127.0.0.1:16384 shell am start -n top.kloping.teonlineplay.tv/.ui.SearchActivity`。
+- 安装并启动：`adb -s 127.0.0.1:16384 install -r dist\teonlineplay-tv-1.1-release.apk`，`adb -s 127.0.0.1:16384 shell am start -n top.kloping.teonlineplay.tv/.ui.SearchActivity`。
 - 适用：页面/焦点/遥控器按键（`adb shell input keyevent DPAD_*`）、搜索/详情/播放等大部分功能调试。
 - 不适用：Android 4.4 专属行为（v1 签名安装、旧 TLS 栈与 CA 库、旧版 `Theme.Holo` 表现、低内存与老盒子硬解性能）必须在真实 4.4 盒子复验。
 - 原协议/播放调试探针（`app/src/debug`）与 JUnit 测试依赖已从正式工程移除。

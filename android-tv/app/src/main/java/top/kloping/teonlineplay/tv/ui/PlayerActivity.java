@@ -40,6 +40,8 @@ public class PlayerActivity extends BaseActivity {
 
     public static final String EXTRA_VOD_ID = "vod_id";
     public static final String EXTRA_EPISODE_INDEX = "episode_index";
+    /** 分集唯一 id（优先于 episode_index 定位，避免同集号的正常集/SP 混淆） */
+    public static final String EXTRA_EPISODE_ID = "episode_id";
 
     private static final long OSD_AUTO_HIDE_MS = 4000L;
     private static final long SEEK_STEP_MS = 10000L;
@@ -76,6 +78,7 @@ public class PlayerActivity extends BaseActivity {
 
     private long vodId;
     private int episodeIndex;
+    private long episodeId;
     private int loadSeq;
     private boolean hasSource;
     private boolean loadingShowing;
@@ -225,6 +228,7 @@ public class PlayerActivity extends BaseActivity {
 
         vodId = getIntent().getLongExtra(EXTRA_VOD_ID, 0L);
         episodeIndex = getIntent().getIntExtra(EXTRA_EPISODE_INDEX, 1);
+        episodeId = getIntent().getLongExtra(EXTRA_EPISODE_ID, 0L);
 
         bindViews();
         api = ApiClient.get(this);
@@ -340,7 +344,11 @@ public class PlayerActivity extends BaseActivity {
                     showErrorPanel(getString(R.string.err_episodes_empty), false);
                     return;
                 }
-                Episode episode = detail.findEpisode(episodeIndex);
+                // 优先按唯一分集 id 定位（同名同集号的正常集/SP 可正确区分），旧入口回退集数序号
+                Episode episode = episodeId > 0L ? detail.findEpisodeById(episodeId) : null;
+                if (episode == null) {
+                    episode = detail.findEpisode(episodeIndex);
+                }
                 if (episode == null) {
                     episode = detail.episodes.get(0);
                 }

@@ -5,6 +5,7 @@
     android:background="@color/bg">
 
     <LinearLayout
+        android:id="@+id/detail_content"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
@@ -80,25 +81,73 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
+            android:layout_marginTop="12dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <TextView
+            <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_marginRight="6dp"
                 android:layout_weight="1"
-                android:text="@string/episodes_title"
-                android:textColor="@color/text_primary"
-                android:textSize="18sp"
-                android:textStyle="bold" />
+                android:gravity="center_vertical"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/episodes_title"
+                    android:textColor="@color/text_primary"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tv_episode_page"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:ellipsize="end"
+                    android:singleLine="true"
+                    android:textColor="@color/text_muted"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/btn_ep_prev"
+                style="@style/TvPillButton"
+                android:layout_height="36dp"
+                android:paddingLeft="10dp"
+                android:paddingRight="10dp"
+                android:text="@string/prev_page"
+                android:textSize="14sp" />
+
+            <Button
+                android:id="@+id/btn_ep_next"
+                style="@style/TvPillButton"
+                android:layout_height="36dp"
+                android:layout_marginLeft="6dp"
+                android:paddingLeft="10dp"
+                android:paddingRight="10dp"
+                android:text="@string/next_page"
+                android:textSize="14sp" />
+
+            <Button
+                android:id="@+id/btn_jump"
+                style="@style/TvPillButton"
+                android:layout_height="36dp"
+                android:layout_marginLeft="6dp"
+                android:paddingLeft="10dp"
+                android:paddingRight="10dp"
+                android:text="@string/jump_episode"
+                android:textSize="14sp" />
 
             <Button
                 android:id="@+id/btn_sort_asc"
                 style="@style/TvPillButton"
                 android:layout_height="36dp"
-                android:paddingLeft="14dp"
-                android:paddingRight="14dp"
+                android:layout_marginLeft="6dp"
+                android:paddingLeft="10dp"
+                android:paddingRight="10dp"
                 android:text="@string/sort_asc"
                 android:textSize="14sp" />
 
@@ -106,9 +155,9 @@
                 android:id="@+id/btn_sort_desc"
                 style="@style/TvPillButton"
                 android:layout_height="36dp"
-                android:layout_marginLeft="8dp"
-                android:paddingLeft="14dp"
-                android:paddingRight="14dp"
+                android:layout_marginLeft="6dp"
+                android:paddingLeft="10dp"
+                android:paddingRight="10dp"
                 android:text="@string/sort_desc"
                 android:textSize="14sp" />
         </LinearLayout>
@@ -126,12 +175,10 @@
                 android:layout_height="match_parent"
                 android:clipChildren="false"
                 android:clipToPadding="false"
-                android:columnWidth="140dp"
                 android:horizontalSpacing="10dp"
                 android:listSelector="@android:color/transparent"
                 android:numColumns="5"
                 android:scrollbars="none"
-                android:stretchMode="columnWidth"
                 android:verticalSpacing="10dp" />
         </FrameLayout>
     </LinearLayout>
@@ -140,5 +187,90 @@
         android:id="@+id/state_view"
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
+
+    <!-- 数字跳集面板（纯遥控器数字键盘操作，不依赖输入法） -->
+    <FrameLayout
+        android:id="@+id/jump_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/scrim"
+        android:clickable="true"
+        android:focusable="false"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="280dp"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:background="@drawable/bg_card"
+            android:orientation="vertical"
+            android:padding="14dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/jump_title"
+                android:textColor="@color/text_primary"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tv_jump_hint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:singleLine="true"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/tv_jump_input"
+                android:layout_width="match_parent"
+                android:layout_height="40dp"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_input"
+                android:gravity="center"
+                android:singleLine="true"
+                android:text="@string/jump_input_empty"
+                android:textColor="@color/accent"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:id="@+id/layout_jump_keys"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="vertical" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btn_jump_go"
+                    style="@style/TvPillButton"
+                    android:layout_height="36dp"
+                    android:paddingLeft="18dp"
+                    android:paddingRight="18dp"
+                    android:text="@string/jump_go"
+                    android:textSize="14sp" />
+
+                <Button
+                    android:id="@+id/btn_jump_cancel"
+                    style="@style/TvPillButton"
+                    android:layout_height="36dp"
+                    android:layout_marginLeft="10dp"
+                    android:paddingLeft="18dp"
+                    android:paddingRight="18dp"
+                    android:text="@string/jump_cancel"
+                    android:textSize="14sp" />
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
 
 </FrameLayout>

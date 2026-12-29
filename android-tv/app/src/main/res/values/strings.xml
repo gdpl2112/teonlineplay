@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">天鹅放映室</string>
+    <string name="app_version_short">v1.1</string>
     <string name="home_heading">天鹅放映室</string>
     <string name="home_lede">免费播放全网电视剧、电影、综艺、动漫、短剧等…</string>
+    <string name="home_author">作者 github@kloping</string>
     <string name="search_hint">输入片名 / 演员 / 题材</string>
     <string name="search_button">搜索</string>
     <string name="hot_label">推荐搜索</string>
@@ -27,6 +29,17 @@
     <string name="episodes_title">选集</string>
     <string name="sort_asc">正序 ↑</string>
     <string name="sort_desc">倒序 ↓</string>
+    <string name="episode_page_fmt">第 %1$d/%2$d 页 · 共 %3$d 集</string>
+    <string name="jump_episode">跳集</string>
+    <string name="jump_title">跳转集数</string>
+    <string name="jump_hint_fmt">共 %1$d 集，请输入 1-%2$d</string>
+    <string name="jump_input_empty">—</string>
+    <string name="jump_enter_number">请输入要跳转的集数</string>
+    <string name="jump_out_of_range_fmt">超出范围，请输入 1-%1$d</string>
+    <string name="jump_clear">清空</string>
+    <string name="jump_delete">删除</string>
+    <string name="jump_go">跳转</string>
+    <string name="jump_cancel">取消</string>
     <string name="format_director">导演 %1$s</string>
     <string name="format_actor">主演 %1$s</string>
     <string name="format_douban">豆瓣 %1$s</string>
